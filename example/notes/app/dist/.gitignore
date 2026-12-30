@@ -1,0 +1,3 @@
+# The output of a build. The directory must exist, because the app embeds it.
+*
+!.gitignore

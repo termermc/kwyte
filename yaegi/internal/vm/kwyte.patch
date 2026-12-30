@@ -1,0 +1,218 @@
+--- a/vm/aot.go
++++ b/vm/aot.go
+@@ -1022,7 +1022,7 @@
+ 				walk(q)
+ 			}
+ 		}
+-		for _, sp := range vr.m.prog.AllPackages() {
++		for _, sp := range vr.m.allPackages() {
+ 			walk(sp.Pkg)
+ 		}
+ 	}
+--- a/vm/byteview.go
++++ b/vm/byteview.go
+@@ -303,7 +303,7 @@
+ // another type (viewedAsOther).
+ func (c *compiler) paramViewedAsOther(cc *ssa.CallCommon, v ssa.Value, t types.Type, depth int) bool {
+ 	fn, ok := cc.Value.(*ssa.Function)
+-	if !ok || cc.IsInvoke() || len(fn.Blocks) == 0 || !c.m.isInterp(fn) || len(fn.Params) != len(cc.Args) {
++	if !ok || cc.IsInvoke() || !c.m.isInterp(fn) || len(fn.Params) != len(cc.Args) {
+ 		return false
+ 	}
+ 	for i, a := range cc.Args {
+--- a/vm/compile.go
++++ b/vm/compile.go
+@@ -30,6 +30,8 @@
+ 	foreign   sync.Map     // foreignKey -> *RType of a value of another machine (foreign.go)
+ 	copyTwins sync.Map     // reflect.Type -> reflect.Type of the AOT copy, or nil (copyTwin)
+ 	globals   map[*ssa.Global]Value
++	patches   sync.Map                // kwyte: the packages that Patch made
++	progMu    sync.RWMutex            // kwyte: see lockProg
+ 	interp    map[*types.Package]bool // packages interpreted from source
+ 	// evalInterp holds the packages that a Session adds after the machine
+ 	// started (eval.go): *types.Package -> true. Code of earlier inputs may
+@@ -414,7 +416,7 @@
+ 	// native code that looks for a method by name (fmt and its Stringer, the
+ 	// yaegi wrappers) does not see the //go:nointerface ones, as in gc.
+ 	for _, sel := range m.methodSet(t) {
+-		if f := m.prog.MethodValue(sel); f != nil {
++		if f := m.methodValue(sel); f != nil {
+ 			methods[sel.Obj().Id()] = m.funcOf(f)
+ 		}
+ 	}
+@@ -502,7 +504,7 @@
+ // interpPkg reports whether the VM interprets package p: a package of
+ // interp, or one that a Session added (evalInterp).
+ func (m *Machine) interpPkg(p *types.Package) bool {
+-	if m.interp[p] {
++	if _, ok := m.patches.Load(p); ok || m.interp[p] { // kwyte: patches
+ 		return true
+ 	}
+ 	if m.evalInterp == nil {
+@@ -582,6 +584,14 @@
+ 
+ // isInterp reports whether f runs in the VM (from source) or natively.
+ func (m *Machine) isInterp(f *ssa.Function) bool {
++	if len(f.Blocks) == 0 && f.Pkg != nil && m.interpPkg(f.Pkg.Pkg) { // kwyte: LoadHost builds packages later
++		if f.Synthetic == "package initializer" {
++			return true
++		}
++		m.progMu.RLock()
++		f.Pkg.Build()
++		m.progMu.RUnlock()
++	}
+ 	if len(f.Blocks) == 0 {
+ 		return false
+ 	}
+@@ -598,7 +608,7 @@
+ 	// embedded source (slices, maps, iter...): generic code of that package
+ 	// calls it (slices.nextPowerOfTwo and xorshift.Next from pdqsort), and
+ 	// the native symbol tables have no unexported names.
+-	return unexportedFunc(f) && embeddedStdSource(f.Pkg.Pkg.Path()) && m.modeOf(f.Pkg.Pkg.Path()) == ModeNative
++	return unexportedFunc(f) && (embeddedStdSource(f.Pkg.Pkg.Path()) || !isStdPath(f.Pkg.Pkg.Path())) && m.modeOf(f.Pkg.Pkg.Path()) == ModeNative
+ }
+ 
+ // ssaOnDemand is the Synthetic of a method that ssa creates from its
+@@ -1060,7 +1070,11 @@
+ }
+ 
+ func (f *Func) ensure() {
+-	f.once.Do(func() { f.m.compile(f) })
++	f.once.Do(func() {
++		f.m.progMu.RLock() // kwyte
++		defer f.m.progMu.RUnlock()
++		f.m.compile(f)
++	})
+ }
+ 
+ // reset makes f as funcOf made it, after a compile that panicked: the
+@@ -1072,6 +1086,9 @@
+ 
+ func (m *Machine) compile(f *Func) {
+ 	fn := f.ssa
++	if len(fn.Blocks) == 0 && fn.Pkg != nil { // kwyte: LoadHost builds packages later
++		fn.Pkg.Build()
++	}
+ 	if len(fn.Blocks) == 0 {
+ 		unsupported("call of bodyless function %s", fn)
+ 	}
+--- a/vm/exec.go
++++ b/vm/exec.go
+@@ -460,6 +460,9 @@
+ // deferred method call, with no copy of the receiver and the arguments
+ // into one slice.
+ func (cx *ctx) runRecv(fn *Func, recv *Value, args []Value, env []Value) Value {
++	if n := fn.next.Load(); n != nil { // kwyte
++		fn = n
++	}
+ 	fn.ensure()
+ 	if fn.nregs > len(cx.stack) {
+ 		cx.grow(fn.nregs)
+@@ -1122,6 +1125,9 @@
+ 				}
+ 				recv = &iv.V
+ 			}
++			if n := callee.next.Load(); n != nil { // kwyte
++				callee = n
++			}
+ 			callee.ensure()
+ 			cx.steps++
+ 			if cx.steps >= cx.limit {
+--- a/vm/flagvars.go
++++ b/vm/flagvars.go
+@@ -183,7 +183,7 @@
+ 	if recv == nil {
+ 		return f.Pkg.Func(name)
+ 	}
+-	return m.prog.MethodValue(m.prog.MethodSets.MethodSet(recv.Type()).Lookup(f.Pkg.Pkg, name))
++	return m.methodValue(m.prog.MethodSets.MethodSet(recv.Type()).Lookup(f.Pkg.Pkg, name))
+ }
+ 
+ // textProxy is the variable that TextVar gives flag for a variable of the
+--- a/vm/native.go
++++ b/vm/native.go
+@@ -636,7 +636,7 @@
+ 		return nil
+ 	}
+ 	var users []*types.Package
+-	for _, p := range m.prog.AllPackages() {
++	for _, p := range m.allPackages() {
+ 		if slices.Contains(p.Pkg.Imports(), target.Pkg()) {
+ 			users = append(users, p.Pkg)
+ 		}
+--- a/vm/nointerface.go
++++ b/vm/nointerface.go
+@@ -69,7 +69,7 @@
+ 	if !m.FieldTrack {
+ 		return false
+ 	}
+-	f := m.prog.FuncValue(fn.Origin())
++	f := m.funcValue(fn.Origin())
+ 	if f == nil {
+ 		return false
+ 	}
+--- a/vm/opts.go
++++ b/vm/opts.go
+@@ -22,7 +22,7 @@
+ 	optPhi        = optOn("phi")       // values written into the register of their phi (phicoalesce.go)
+ 	optBoxes      = optOn("boxes")     // static boxes of small values in interfaces (boxes.go)
+ 	optIterPool   = optOn("iterpool")  // map and string iterators back to a pool at the end of a range (features.go)
+-	optEscape     = optOn("escape")    // locals that never outlive their frame reuse their cell (escape.go)
++	optEscape     = false              // kwyte: Patch changes what it depends on; was optOn("escape")    // locals that never outlive their frame reuse their cell (escape.go)
+ 	optSwitch     = optOn("switch")    // chains of x == constant tests as one jump (switches.go)
+ 	optMapKeys    = optOn("mapkeys")   // maps keep no second table of keys that their Go keys give back (value.go)
+ 	optCallbacks  = optOn("callbacks") // funcs of common signatures given to native code without reflect.MakeFunc (callbacks.go)
+--- a/vm/plugin.go
++++ b/vm/plugin.go
+@@ -754,6 +754,8 @@
+ 	M   *Machine
+ 	Pkg *ssa.Package
+ 
++	complete map[string]*types.Package // kwyte: what Patch can import
++
+ 	LoadTime  time.Duration // go/packages: go list + parse + type-check
+ 	BuildTime time.Duration // SSA construction
+ 	CheckTime time.Duration // load-time check (preflight.go)
+--- a/vm/quickgen.go
++++ b/vm/quickgen.go
+@@ -122,7 +122,7 @@
+ 		if sel == nil || !runtimeMethod(sel) || !isQuickGenerate(sel.Type().(*types.Signature)) {
+ 			continue
+ 		}
+-		fn := m.funcOf(m.prog.MethodValue(sel))
++		fn := m.funcOf(m.methodValue(sel))
+ 		rt := sel.Type().(*types.Signature).Results().At(0).Type()
+ 		gens[i] = func(r *rand.Rand, size int) reflect.Value {
+ 			res := m.Call(fn, []Value{m.zero(t), {R: reflect.ValueOf(r)}, {N: int64(size)}}, nil)
+--- a/vm/twin_type.go
++++ b/vm/twin_type.go
+@@ -862,7 +862,7 @@
+ 	}
+ 	ft := types.NewSignatureType(nil, nil, nil, types.NewTuple(ps...), sig.Results(), sig.Variadic())
+ 	fvt := vr.vtypeOf(ft)
+-	fn := vr.m.prog.MethodValue(sel)
++	fn := vr.m.methodValue(sel)
+ 	m := vr.m
+ 	cl := &Closure{Go: func(args []Value) Value { return m.Call(m.funcOf(fn), args, nil) }}
+ 	if m.isInterp(fn) {
+--- a/vm/twin_value.go
++++ b/vm/twin_value.go
+@@ -2087,7 +2087,7 @@
+ 	sig := sel.Obj().Type().(*types.Signature)
+ 	ft := types.NewSignatureType(nil, nil, nil, sig.Params(), sig.Results(), sig.Variadic())
+ 	recv := deepCopy(v.cur(), v.t.t)
+-	fn := m.prog.MethodValue(sel)
++	fn := m.methodValue(sel)
+ 	if m.isNativeNamed(baseNamed(v.t.t)) && !m.isInterp(fn) {
+ 		// Method of a native type held in VM representation: call it natively.
+ 		n, name := v.natVal(m.reflectType(v.t.t)), sel.Obj().Name()
+--- a/vm/value.go
++++ b/vm/value.go
+@@ -231,6 +231,7 @@
+ type Func struct {
+ 	m         *Machine
+ 	ssa       *ssa.Function
++	next      atomic.Pointer[Func] // kwyte: calls run this one instead (patch.go)
+ 	once      sync.Once
+ 	code      []Instr
+ 	nregs     int
