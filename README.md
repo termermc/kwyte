@@ -18,6 +18,9 @@ server- and client-side Go.
 >
 > Kwyte is in development and its API *will* change. Don't depend on it yet.
 
+Just so you know, everything below this was written by an LLM and is a placeholder until I finish working on
+documentation and design.
+
 ## A server
 
 Any program that listens on `PORT` works. A small tool next to it says what the app consists of:
