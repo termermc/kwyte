@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -118,19 +119,19 @@ func (e *Env) Update(_ context.Context, c kwyte.Change) error {
 func (e *Env) State() string { return e.log.state() }
 
 // Since implements kwyte.Follower.
-func (e *Env) Since(state string) any {
-	names, ok := e.log.since(state)
+func (e *Env) Since(state string) (string, any) {
+	names, now, ok := e.log.since(state)
 	if !ok {
-		return nil
+		return now, nil
 	}
 	sheets := map[string]string{}
 	for _, name := range names {
 		if path.Ext(name) != ".css" {
-			return nil
+			return now, nil
 		}
-		sheets[e.base()+name] = e.log.state()
+		sheets[e.base()+name] = now
 	}
-	return kwyte.Swap{Sheets: sheets}
+	return now, kwyte.Swap{Sheets: sheets}
 }
 
 // Handler implements kwyte.Handler.
@@ -237,21 +238,20 @@ func (l *changeLog) add(names ...string) {
 func (l *changeLog) state() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.run + "-" + strconv.Itoa(len(l.names))
+	return l.current()
 }
 
-// since returns what changed, or false if the state is not from this program.
-func (l *changeLog) since(state string) ([]string, bool) {
+func (l *changeLog) current() string { return l.run + "-" + strconv.Itoa(len(l.names)) }
+
+// since returns the current state and what changed, or false if the state is not from this
+// program.
+func (l *changeLog) since(state string) (names []string, now string, ok bool) {
 	run, count, _ := strings.Cut(state, "-")
 	n, err := strconv.Atoi(count)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if run != l.run || err != nil || n < 0 || n > len(l.names) {
-		return nil, false
+		return nil, l.current(), false
 	}
-	var out []string
-	for _, names := range l.names[n:] {
-		out = append(out, names...)
-	}
-	return out, true
+	return slices.Concat(l.names[n:]...), l.current(), true
 }

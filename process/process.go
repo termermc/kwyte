@@ -399,7 +399,7 @@ func (e *Env) State() string {
 }
 
 // Since implements kwyte.Follower.
-func (e *Env) Since(string) any { return nil }
+func (e *Env) Since(string) (string, any) { return e.State(), nil }
 
 // Handler implements kwyte.Handler.
 func (e *Env) Handler(next http.Handler) http.Handler {

@@ -231,8 +231,10 @@ func (s *Server) settle() {
 	s.notify()
 }
 
-// describe completes a manifest. See Host.Manifest.
-func (s *Server) describe(ctx context.Context, manifest *assets.Manifest) error {
+// describe completes a manifest. If there is an error, old says whether the manifest has at
+// least what environments had before. See Host.Manifest.
+func (s *Server) describe(ctx context.Context, manifest *assets.Manifest) (old bool, err error) {
+	old = true
 	for _, m := range s.members {
 		d, ok := m.env.(Describer)
 		if !ok {
@@ -240,23 +242,25 @@ func (s *Server) describe(ctx context.Context, manifest *assets.Manifest) error 
 		}
 		for {
 			s.mu.Lock()
-			described, failed, changed := m.described, m.failed && !m.running && !m.dirty, s.changed
+			described, failed, first, changed := m.described, m.failed && !m.running && !m.dirty, m.first, s.changed
 			s.mu.Unlock()
 			if failed {
-				return ErrWaiting
+				err = ErrWaiting
+				old = old && !first
+				break
 			}
 			if described {
 				break
 			}
 			select {
 			case <-ctx.Done():
-				return ctx.Err()
+				return false, ctx.Err()
 			case <-changed:
 			}
 		}
 		d.Describe(manifest)
 	}
-	return nil
+	return old, err
 }
 
 // errors returns the current problems of all environments.

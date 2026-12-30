@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"pkg.termer.net/kwyte"
+	"pkg.termer.net/kwyte/browser"
 	"pkg.termer.net/kwyte/internal/browsertest"
 	"pkg.termer.net/kwyte/interpret"
 	"pkg.termer.net/kwyte/process"
@@ -131,5 +132,37 @@ func TestNotesBuild(t *testing.T) {
 	}
 	if _, header := get("/_app/logo.svg"); header.Get("Cache-Control") != "no-cache" || header.Get("Etag") == "" {
 		t.Errorf("a file with its original name has the headers %v", header)
+	}
+}
+
+//go:embed tasks_test.js
+var tasksJS string
+
+// tasks is what the tool of the example has.
+func tasks(dir string) kwyte.Config {
+	return kwyte.Config{Dir: dir, Environments: []kwyte.Environment{
+		static.New(static.Config{Dir: "public"}),
+		styles.New(styles.Config{Packages: []string{"./app"}}),
+		browser.New(browser.Config{Entries: []browser.Entry{{Name: "main", Package: "."}}, Refresh: "example.com/app/ui.Refresh"}),
+		static.NewPage(static.PageConfig{File: "index.html"}),
+	}}
+}
+
+// TestTasks changes an app that only runs in the browser.
+func TestTasks(t *testing.T) {
+	t.Parallel()
+	dir := browsertest.Module(t, "tasks", "pkg.termer.net/kwyte/example/tasks")
+	browsertest.Run(t, dir, "const production = false\n"+tasksJS, serve(t, tasks(dir)))
+}
+
+// TestTasksBuild serves the output of a build as files.
+func TestTasksBuild(t *testing.T) {
+	t.Parallel()
+	dir := browsertest.Module(t, "tasks", "pkg.termer.net/kwyte/example/tasks")
+	for _, development := range []bool{false, true} {
+		if _, err := kwyte.Build(t.Context(), tasks(dir), kwyte.BuildOptions{Development: development}); err != nil {
+			t.Fatal(err)
+		}
+		browsertest.Run(t, dir, "const production = true\n"+tasksJS, http.FileServer(http.Dir(filepath.Join(dir, "dist"))))
 	}
 }

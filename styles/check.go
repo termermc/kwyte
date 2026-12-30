@@ -2,16 +2,18 @@ package styles
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"go/ast"
 	"go/build/constraint"
 	"go/types"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
+
+	"pkg.termer.net/kwyte"
 )
 
 // Mode is what Mistakes needs of packages.
@@ -106,16 +108,28 @@ func Check(ctx context.Context, dir string, paths []string) error {
 	if err != nil {
 		return err
 	}
-	var errs []error
+	var errs kwyte.Errors
 	for _, pkg := range pkgs {
-		for _, err := range pkg.Errors {
-			errs = append(errs, fmt.Errorf("package %s has styles, so it must also compile for the server: %w", pkg.PkgPath, err))
-		}
 		if len(pkg.Errors) == 0 {
-			errs = append(errs, Mistakes(pkg)...)
+			for _, err := range Mistakes(pkg) {
+				errs = append(errs, err.Error())
+			}
+			continue
 		}
+		// Those of the go command repeat the others, without all of the path.
+		found := slices.DeleteFunc(slices.Clone(pkg.Errors), func(e packages.Error) bool { return e.Pos == "" || e.Pos == "-" })
+		if len(found) == 0 {
+			found = pkg.Errors
+		}
+		for _, err := range found {
+			errs = append(errs, err.Error()) // compilers for browsers find the same ones
+		}
+		errs = append(errs, fmt.Sprintf("package %s has styles, so it must also compile outside of browsers", pkg.PkgPath))
 	}
-	return errors.Join(errs...)
+	if len(errs) == 0 {
+		return nil
+	}
+	return errs
 }
 
 func object(info *types.Info, e ast.Expr) types.Object {

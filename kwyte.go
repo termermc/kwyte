@@ -138,16 +138,21 @@ type Handler interface {
 	Handler(next http.Handler) http.Handler
 }
 
-// Follower is an Environment with something that pages have, such as code.
+// Follower is an Environment with something that pages have, such as code. A page keeps a
+// state for it, which is a string of letters, digits, and -_.~ that only the environment
+// understands.
 type Follower interface {
-	// State identifies the current version. It can have letters, digits, and -_.~ and is
-	// empty if pages only follow it once a script does. It must be fast. Host.Changed must be
-	// called if it changes, unless that happens in Update, Claim, or Commit.
+	// State returns the state of pages that are created now, or an empty string if pages
+	// only follow the environment once a script says so. It must be fast.
 	State() string
-	// Since returns what a page with another state needs, for the script on the page. It is
-	// encoded as JSON. The default script swaps style sheets if it is a Swap, and loads the
-	// page again for anything else.
-	Since(state string) any
+	// Since returns the next state of a page, and what the page needs to get there, for its
+	// script. That is encoded as JSON. If the page has everything, the state is the same. The
+	// default script swaps style sheets if it gets a Swap, and loads the page again for
+	// anything else.
+	//
+	// Host.Changed must be called if there is something new, unless that happens in Update,
+	// Claim, or Commit.
+	Since(state string) (next string, data any)
 }
 
 // Swap is a result of Follower.Since that says that only style sheets changed. It has the

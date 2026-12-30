@@ -5,6 +5,7 @@ import (
 	"context"
 	"html/template"
 	"net/http"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -88,7 +89,7 @@ func (p *Page) render(m *assets.Manifest) ([]byte, error) {
 func (p *Page) State() string { return p.log.state() }
 
 // Since implements kwyte.Follower.
-func (p *Page) Since(string) any { return nil }
+func (p *Page) Since(string) (string, any) { return p.log.state(), nil }
 
 // Handler implements kwyte.Handler.
 func (p *Page) Handler(next http.Handler) http.Handler {
@@ -100,6 +101,9 @@ func (p *Page) Handler(next http.Handler) http.Handler {
 		}
 		var page []byte
 		data, err := p.host.Manifest(r.Context())
+		if len(data) > 0 {
+			err = nil // the script of the page shows what is wrong
+		}
 		if r.Context().Err() != nil {
 			return
 		}
@@ -126,5 +130,5 @@ func (p *Page) Build(_ context.Context, o *kwyte.Output) error {
 	if err != nil {
 		return err
 	}
-	return o.WriteRoot(strings.TrimPrefix(p.cfg.Path+"/index.html", "/"), page)
+	return o.WriteRoot(strings.TrimPrefix(path.Join(p.cfg.Path, "index.html"), "/"), page)
 }

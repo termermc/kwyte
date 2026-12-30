@@ -129,8 +129,9 @@ func parseState(s string) map[string]string {
 }
 
 // Since implements kwyte.Follower.
-func (e *Env) Since(state string) any {
-	old, now := parseState(state), parseState(e.State())
+func (e *Env) Since(state string) (string, any) {
+	next := e.State()
+	old, now := parseState(state), parseState(next)
 	sheets := map[string]string{}
 	for name, hash := range now {
 		if old[name] != hash {
@@ -142,7 +143,7 @@ func (e *Env) Since(state string) any {
 			sheets[e.url(name)] = "removed"
 		}
 	}
-	return kwyte.Swap{Sheets: sheets}
+	return next, kwyte.Swap{Sheets: sheets}
 }
 
 func (e *Env) url(sheet string) string { return e.host.Path() + sheet + ".css" }

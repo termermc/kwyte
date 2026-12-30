@@ -268,7 +268,14 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			if !ok || !has.Has(name) {
 				continue
 			}
-			old, now := has.Get(name), f.State()
+			old := has.Get(name)
+			var now string
+			var data any
+			if old == unknown {
+				now = f.State()
+			} else {
+				now, data = f.Since(old)
+			}
 			if old == now {
 				continue
 			}
@@ -276,7 +283,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 				m.States, m.Data = map[string]string{}, map[string]any{}
 			}
 			if old != unknown {
-				m.Data[name] = f.Since(old)
+				m.Data[name] = data
 			}
 			m.States[name] = now
 			m.Order = append(m.Order, name)

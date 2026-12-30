@@ -120,13 +120,17 @@ func (h *Host) Described() {
 
 // Manifest returns a manifest for programs that run during development, as JSON. It waits
 // until all environments have seen the last change. If one of them does not know what to
-// describe because of a mistake, the error is ErrWaiting.
+// describe because of a mistake, the error is ErrWaiting. There is still a manifest then, if
+// the environment had one before.
 func (h *Host) Manifest(ctx context.Context) ([]byte, error) {
 	m := &assets.Manifest{Path: h.cfg.Path, Development: true}
 	if h.server != nil {
-		if err := h.server.describe(ctx, m); err != nil {
+		old, err := h.server.describe(ctx, m)
+		if err != nil && !old {
 			return nil, err
 		}
+		data, _ := json.Marshal(m) // it only has strings
+		return data, err
 	}
 	return json.Marshal(m)
 }
