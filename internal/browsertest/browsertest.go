@@ -119,7 +119,10 @@ func Run(t *testing.T, dir, script string, site http.Handler) {
 		}
 	}))
 	defer server.CloseClientConnections()
-	cmd := exec.Command(chrome, "--headless=new", "--disable-gpu", "--no-first-run", "--disable-popup-blocking", "--disable-background-timer-throttling", "--user-data-dir="+t.TempDir(), server.URL+"/@test")
+	cmd := exec.Command(chrome, "--headless=new", "--enable-logging=stderr", "--disable-gpu", "--no-first-run", "--disable-popup-blocking", "--disable-background-timer-throttling", "--user-data-dir="+t.TempDir(), server.URL+"/@test")
+	var console strings.Builder
+	cmd.Stderr = &console
+	cmd.WaitDelay = time.Second
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -127,6 +130,13 @@ func Run(t *testing.T, dir, script string, site http.Handler) {
 		cmd.Process.Kill()
 		cmd.Wait()
 		time.Sleep(200 * time.Millisecond) // its other processes still write to the directory
+		if t.Failed() { // the script does not see errors from before a page finished loading
+			for line := range strings.Lines(console.String()) {
+				if strings.Contains(line, "CONSOLE") && strings.Contains(line, "Uncaught") {
+					t.Log(strings.TrimSpace(line))
+				}
+			}
+		}
 	}()
 	select {
 	case text := <-reports:

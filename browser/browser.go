@@ -49,7 +49,7 @@ type Config struct {
 	// latest(f) returns the newest version of a function. stale(f, result) says whether a
 	// function must be called again, given what it returned before, because more changed than
 	// the functions in its result. See package hot of esgo. By default, pages load again
-	// after each change.
+	// after each change. The package cannot be main.
 	Refresh string
 	// Start is JavaScript that replaces how entries start during development. It is a module
 	// that exports a function start, which can import ./browser.js. See start.js in this
@@ -107,12 +107,19 @@ type Env struct {
 func (e *Env) Name() string { return e.cfg.Name }
 
 // Start implements kwyte.Starter.
-func (e *Env) Start(_ context.Context, h *kwyte.Host) error {
+func (e *Env) Start(ctx context.Context, h *kwyte.Host) error {
 	e.host = h
 	if e.cfg.Refresh != "" && splitFunc(e.cfg.Refresh)[0] == "" {
 		return fmt.Errorf("Config.Refresh must be a package and a function, not %q", e.cfg.Refresh)
 	}
 	e.find = true
+	if e.cfg.Refresh != "" {
+		pkg := splitFunc(e.cfg.Refresh)[0]
+		pkgs, err := packages.Load(&packages.Config{Context: ctx, Mode: packages.NeedName, Dir: h.Dir(), Env: append(os.Environ(), "GOOS=js", "GOARCH=wasm")}, pkg)
+		if err == nil && len(pkgs) == 1 && pkgs[0].Name == "main" {
+			return fmt.Errorf("Config.Refresh cannot be in %s, because nothing can import a main package", pkg)
+		}
+	}
 	if h.Development() {
 		h.AllowEval()
 		e.hot = hot.NewServer(compiler.Config{Dir: h.Dir(), Tags: e.cfg.Tags, SourceMaps: true, Output: func(f *compiler.File) error {
@@ -311,7 +318,7 @@ func (e *Env) start(entry string) (string, bool) {
 				modules[pkg] = base + files[pkg]
 			}
 		}
-		if f := splitFunc(e.cfg.Refresh); files[f[0]] != "" {
+		if f := splitFunc(e.cfg.Refresh); f[0] != "" && files[f[0]] != "" {
 			options["refresh"] = map[string]string{"url": base + files[f[0]], "name": f[1]}
 		}
 	}

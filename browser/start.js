@@ -18,6 +18,9 @@ export const start = async (app) => {
   let refresh
   followCode(app, app.refresh && (({ latest, stale }) => refresh?.(latest, stale)))
   if (!app.version) return
-  if (app.refresh) refresh = (await import(app.refresh.url))[app.refresh.name]
+  if (app.refresh) {
+    refresh = (await import(app.refresh.url))[app.refresh.name]
+    if (!refresh) throw new Error("the package of Config.Refresh does not export " + app.refresh.name)
+  }
   await import(app.entries[app.entry])
 }
