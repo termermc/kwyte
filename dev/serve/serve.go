@@ -5,7 +5,8 @@ package serve
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log"
@@ -43,10 +44,10 @@ func run(p dev.Program) error {
 	commands := make(chan control.Command)
 	stopped := make(chan struct{})
 	go func() {
-		d := json.NewDecoder(conn)
+		d := jsontext.NewDecoder(conn)
 		for {
 			var c control.Command
-			if d.Decode(&c) != nil {
+			if json.UnmarshalDecode(d, &c) != nil {
 				break
 			}
 			commands <- c
@@ -56,7 +57,7 @@ func run(p dev.Program) error {
 		time.Sleep(4 * stopTime)
 		os.Exit(1)
 	}()
-	replies := json.NewEncoder(conn)
+	replies := jsontext.NewEncoder(conn)
 
 	first := control.Reply{Token: s.Token}
 	if p, ok := p.(interface{ Load() error }); ok {
@@ -66,7 +67,7 @@ func run(p dev.Program) error {
 			}
 		}
 	}
-	if err := replies.Encode(first); err != nil {
+	if err := json.MarshalEncode(replies, first); err != nil {
 		return err
 	}
 	var c control.Command
@@ -91,14 +92,14 @@ func run(p dev.Program) error {
 	}
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/"+control.StylesPath && r.Header.Get("X-Token") == s.Token {
-			json.NewEncoder(w).Encode(css.Rules())
+			json.MarshalWrite(w, css.Rules())
 			return
 		}
 		(*handler.Load()).ServeHTTP(w, r)
 	})}
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
-	if err := replies.Encode(control.Reply{Addr: listener.Addr().String()}); err != nil {
+	if err := json.MarshalEncode(replies, control.Reply{Addr: listener.Addr().String()}); err != nil {
 		return err
 	}
 	for {
@@ -110,7 +111,7 @@ func run(p dev.Program) error {
 			if h != nil {
 				handler.Store(&h)
 			}
-			if err := replies.Encode(r); err != nil {
+			if err := json.MarshalEncode(replies, r); err != nil {
 				return err
 			}
 			continue

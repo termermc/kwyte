@@ -10,7 +10,7 @@ package hot
 
 import (
 	"encoding/base64"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"hash/fnv"
 	"io"
@@ -153,14 +153,14 @@ type Binding struct {
 type Part struct {
 	Name string `json:"name"`
 	// Added is set if the loaded module does not have the name.
-	Added bool `json:"added,omitempty"`
+	Added bool `json:"added,omitzero"`
 	// Kind is compiler.FuncDecl, TypeDecl for a class, or ConstDecl. Only the
 	// methods of an existing class are replaced.
 	Kind compiler.Kind `json:"kind"`
 	Code string        `json:"code"`
 	Map  string        `json:"map,omitempty"` // a data URL of the source map
 	// Keep is set for functions.
-	Keep *Keep `json:"keep,omitempty"`
+	Keep *Keep `json:"keep,omitzero"`
 }
 
 // Keep describes how to replace function literals that an older version of a

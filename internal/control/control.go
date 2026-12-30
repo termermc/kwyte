@@ -8,7 +8,8 @@
 package control
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -23,12 +24,12 @@ type Settings struct {
 	Token   string `json:",omitempty"` // what the server must send first
 	// Manifest describes the assets, which the development server serves itself. With
 	// Control, it is in the first Command instead.
-	Manifest json.RawMessage `json:",omitempty"`
+	Manifest jsontext.Value `json:",omitempty"`
 }
 
 // Command is a message to the server.
 type Command struct {
-	Manifest json.RawMessage
+	Manifest jsontext.Value
 	// Files are the paths of files that may have changed since the server was loaded, or
 	// nil for the first message, which opens the app.
 	Files []string
@@ -41,7 +42,7 @@ type Reply struct {
 	Addr  string `json:",omitempty"` // of the app, once it is open
 
 	Changed bool     // whether the update changed the app
-	Errors  []string // in the code of the app; nothing changed, or not all of it
+	Errors  []string `json:",omitzero"` // in the code of the app; nothing changed, or not all of it
 	// Restart is why only another server can do what the command wants. If Rebuild is not
 	// set, the same program can do it.
 	Restart string

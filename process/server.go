@@ -3,7 +3,8 @@ package process
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -143,7 +144,7 @@ func (e *Env) startApp(ctx context.Context, program string) (*server, control.Re
 	s.token, s.rules = token, "/"+control.StylesPath
 	type connection struct {
 		net.Conn
-		replies *json.Decoder
+		replies *jsontext.Decoder
 		first   control.Reply
 	}
 	ready := make(chan connection)
@@ -156,8 +157,8 @@ func (e *Env) startApp(ctx context.Context, program string) (*server, control.Re
 				return
 			}
 			go func() {
-				c := connection{Conn: conn, replies: json.NewDecoder(conn)}
-				if c.replies.Decode(&c.first) == nil && c.first.Token == token {
+				c := connection{Conn: conn, replies: jsontext.NewDecoder(conn)}
+				if json.UnmarshalDecode(c.replies, &c.first) == nil && c.first.Token == token {
 					select {
 					case ready <- c:
 						return
@@ -180,7 +181,7 @@ func (e *Env) startApp(ctx context.Context, program string) (*server, control.Re
 			defer close(s.replies)
 			for {
 				var r control.Reply
-				if c.replies.Decode(&r) != nil {
+				if json.UnmarshalDecode(c.replies, &r) != nil {
 					return
 				}
 				select {
@@ -198,7 +199,7 @@ func (e *Env) startApp(ctx context.Context, program string) (*server, control.Re
 // used, except for requests.
 func (s *server) send(ctx context.Context, c control.Command) (control.Reply, error) {
 	var none control.Reply
-	if err := json.NewEncoder(s.conn).Encode(c); err != nil {
+	if err := json.MarshalWrite(s.conn, c); err != nil {
 		return none, s.wait(ctx, err)
 	}
 	select {
@@ -237,7 +238,7 @@ func (s *server) Rules(ctx context.Context) ([]byte, error) {
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(res.Body)
-	if err != nil || res.StatusCode != http.StatusOK || !json.Valid(data) {
+	if err != nil || res.StatusCode != http.StatusOK || !jsontext.Value(data).IsValid() {
 		return nil, err // the app does not have package assets
 	}
 	return data, nil

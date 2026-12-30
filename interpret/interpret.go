@@ -9,7 +9,7 @@ package interpret
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"go/format"
@@ -226,7 +226,7 @@ func (r *interpreter) Build(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	data, err := json.Marshal(plan)
+	data, err := json.Marshal(plan, json.Deterministic(true))
 	if err != nil {
 		return "", err
 	}

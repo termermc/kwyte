@@ -3,7 +3,7 @@ package browsertest
 
 import (
 	_ "embed"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"io/fs"
@@ -133,7 +133,7 @@ func Run(t *testing.T, dir, script string, site http.Handler) {
 		cmd.Process.Kill()
 		cmd.Wait()
 		time.Sleep(200 * time.Millisecond) // its other processes still write to the directory
-		if t.Failed() { // the script does not see errors from before a page finished loading
+		if t.Failed() {                    // the script does not see errors from before a page finished loading
 			for line := range strings.Lines(console.String()) {
 				if strings.Contains(line, "CONSOLE") && strings.Contains(line, "Uncaught") {
 					t.Log(strings.TrimSpace(line))
@@ -156,7 +156,7 @@ func Run(t *testing.T, dir, script string, site http.Handler) {
 
 func edit(dir string, body io.Reader) error {
 	var edits [][3]string // name, old text, and new text
-	if err := json.NewDecoder(body).Decode(&edits); err != nil {
+	if err := json.UnmarshalRead(body, &edits); err != nil {
 		return err
 	}
 	texts := map[string]string{}

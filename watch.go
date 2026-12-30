@@ -1,7 +1,8 @@
 package kwyte
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -59,13 +60,13 @@ func (w *watcher) findRoots() {
 	cmd.Dir = w.dir
 	out, _ := cmd.Output() // it has what it found, even if there are errors
 	w.roots = nil
-	for d := json.NewDecoder(strings.NewReader(string(out))); d.More(); {
+	for d := jsontext.NewDecoder(strings.NewReader(string(out))); ; {
 		var m struct {
 			Main    bool
 			Dir     string
 			Replace *struct{ Version string }
 		}
-		if d.Decode(&m) != nil {
+		if json.UnmarshalDecode(d, &m) != nil {
 			break
 		}
 		if m.Dir != "" && (m.Main || m.Replace != nil && m.Replace.Version == "") {

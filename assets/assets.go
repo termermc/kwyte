@@ -15,7 +15,7 @@
 package assets
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"html"
@@ -50,7 +50,7 @@ type Manifest struct {
 	// Styled has the Go packages whose code is in the browser, and that have styles.
 	Styled []string `json:"styled,omitempty"`
 	// Development is set for output that is not for production.
-	Development bool `json:"development,omitempty"`
+	Development bool `json:"development,omitzero"`
 	// Styles is where a development server has the sheets of package css, or empty.
 	Styles string `json:"styles,omitempty"`
 }
@@ -148,7 +148,7 @@ func (a *Assets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// Requests of browsers for this never arrive here.
 		if name == control.StylesPath {
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(css.Rules())
+			json.MarshalWrite(w, css.Rules())
 			return
 		}
 		http.NotFound(w, r)

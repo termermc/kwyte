@@ -3,7 +3,8 @@ package process
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"go/build"
 	"io"
@@ -38,13 +39,13 @@ func (p *partsList) list(ctx context.Context, dir string) error {
 		return kwyte.GoErrors(dir, stderr.String(), err)
 	}
 	files, dirs := map[string]bool{}, map[string]bool{}
-	for d := json.NewDecoder(bytes.NewReader(out)); ; {
+	for d := jsontext.NewDecoder(bytes.NewReader(out)); ; {
 		var q struct {
 			Dir                                                                                       string
 			Standard                                                                                  bool
 			GoFiles, CgoFiles, CFiles, CXXFiles, HFiles, SFiles, SysoFiles, EmbedFiles, EmbedPatterns []string
 		}
-		if err := d.Decode(&q); errors.Is(err, io.EOF) {
+		if err := json.UnmarshalDecode(d, &q); errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
 			return err

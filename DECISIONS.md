@@ -91,3 +91,4 @@ These were made while Kwyte was built, without asking. Each says what was chosen
 - The options of `kwy.Handler`, such as `MaxForm`, are still the defaults with `kwy dev`.
 - It was only tested on Linux, and with Chrome.
 - Times for large apps in Kwy's design are from before it used Kwyte. They were not measured again.
+- `encoding/json` is an error in code for browsers, because esgo only allows `encoding/json/v2` by default. `browser.Config.Compiler.JSONv1` enables it.

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"html"
 	"io"
@@ -233,7 +233,7 @@ func allow(header, directive, source string) string {
 
 // message is what a page gets. Only what changed is set.
 type message struct {
-	Errors *[]string         `json:"errors,omitempty"`
+	Errors *[]string         `json:"errors,omitzero"`
 	States map[string]string `json:"states,omitempty"` // new ones, by environment
 	Data   map[string]any    `json:"data,omitempty"`   // from Follower.Since
 	Order  []string          `json:"order,omitempty"`  // of States

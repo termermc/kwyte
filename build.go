@@ -2,7 +2,8 @@ package kwyte
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -187,7 +188,7 @@ func (o *Output) Flush() error {
 		if name == "" {
 			name = assets.ManifestFile
 		}
-		data, err := json.MarshalIndent(o.manifest, "", "\t")
+		data, err := json.Marshal(o.manifest, json.Deterministic(true), jsontext.WithIndent("\t"))
 		if err != nil {
 			return err
 		}

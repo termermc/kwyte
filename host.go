@@ -2,7 +2,7 @@ package kwyte
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -129,10 +129,10 @@ func (h *Host) Manifest(ctx context.Context) ([]byte, error) {
 		if err != nil && !old {
 			return nil, err
 		}
-		data, _ := json.Marshal(m) // it only has strings
+		data, _ := json.Marshal(m, json.Deterministic(true)) // it only has strings
 		return data, err
 	}
-	return json.Marshal(m)
+	return json.Marshal(m, json.Deterministic(true))
 }
 
 // Observe calls Observe of all environments that have it. See Observer.

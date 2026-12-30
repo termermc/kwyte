@@ -6,7 +6,7 @@ package browser
 import (
 	"context"
 	_ "embed"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -402,7 +402,7 @@ func (e *Env) start(entry string) (string, bool) {
 			options["refresh"] = map[string]string{"url": base + files[f[0]], "name": f[1]}
 		}
 	}
-	data, err := json.Marshal(options)
+	data, err := json.Marshal(options, json.Deterministic(true))
 	if err != nil {
 		panic(err) // not possible for strings
 	}
