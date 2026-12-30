@@ -9,7 +9,10 @@ It is an analog to Vite in the JavaScript world, providing:
 - Styles in Go code, static files with hashed names
 - Production builds with bundling comparable to Rolldown
 
-It does not know what a component or a route is. That is up to you. [Kwy](https://github.com/termermc/kwy) is a framework that uses it.
+It does not know what a component or a route is, that's what you bring as a framework author.
+
+While originally built for [Kwy](https://github.com/termermc/kwy), it supports many different paradigms spanning
+server- and client-side Go.
 
 > **WARNING!**
 >
