@@ -1,17 +1,19 @@
 # kwyte
 
-A foundation for wonderful Go fullstack frameworks.
+Kwyte (pronounced "quite") is a foundation for wonderful Go fullstack frameworks.
 
-Kwyte gives a framework, or an app without one:
+It is an analog to Vite in the JavaScript world, providing:
 
-- a development server that changes open pages and running servers when the code does
-- code for the browser in Go, compiled by [esgo](https://github.com/termermc/esgo), that changes in place
-- styles in Go code, static files with hashed names, and errors on the page
-- production builds
+- A development server with hot reload (like Vite HMR) and error reporting in the browser
+- Browser-side Go, compiled by [esgo](https://github.com/termermc/esgo), that changes in-place
+- Styles in Go code, static files with hashed names
+- Production builds with bundling comparable to Rolldown
 
 It does not know what a component or a route is. That is up to you. [Kwy](https://github.com/termermc/kwy) is a framework that uses it.
 
-**It is new, and its API will change.**
+> **WARNING!**
+>
+> Kwyte is in development and its API *will* change. Don't depend on it yet.
 
 ## A server
 

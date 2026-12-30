@@ -17,8 +17,10 @@ var (
 	list = css.Class("list", `padding: 0; list-style: none`)
 	task = css.Class("task", `
 		padding: 0.5rem;
-		border-left: 3px solid teal;
-		&.done { opacity: 0.5; text-decoration: line-through }
+		border-left: 0.25rem solid teal;
+		&.done {
+			opacity: 0.5; text-decoration: line-through
+		}
 	`)
 )
 

@@ -6,4 +6,6 @@ import (
 	"pkg.termer.net/kwyte/example/tasks/ui"
 )
 
-func main() { ui.Render("root", ui.C(app.App, app.Props{Title: "Tasks"})) }
+func main() {
+	ui.Render("root", ui.C(app.App, app.Props{Title: "Tasks"}))
+}

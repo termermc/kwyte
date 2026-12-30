@@ -36,7 +36,9 @@ import (
 // of theirs, from when they do until the page is closed. They come after Global, in an
 // order that is not defined, so an element should not have classes from two of them that
 // set the same property.
-type Sheet struct{ name string }
+type Sheet struct {
+	name string
+}
 
 // Global is the sheet for all pages. Its file is called styles.
 var Global = New(GlobalName)
@@ -62,13 +64,19 @@ func Vendor(name, text string) *Sheet {
 }
 
 // Class adds a class to Global. See Sheet.Class.
-func Class(name, body string) string { return Global.Class(name, body) }
+func Class(name, body string) string {
+	return Global.Class(name, body)
+}
 
 // Keyframes adds an animation to Global. See Sheet.Keyframes.
-func Keyframes(name, body string) string { return Global.Keyframes(name, body) }
+func Keyframes(name, body string) string {
+	return Global.Keyframes(name, body)
+}
 
 // FontFace adds a font to Global. See Sheet.FontFace.
-func FontFace(body string) struct{} { return Global.FontFace(body) }
+func FontFace(body string) struct{} {
+	return Global.FontFace(body)
+}
 
 // Raw adds rules to Global that are not for a class, such as for :root and body:
 //
@@ -106,7 +114,7 @@ func (s *Sheet) FontFace(body string) struct{} {
 type Kind string
 
 // GlobalName is the name of Global.
-const GlobalName = "styles"
+const GlobalName = "style"
 
 const (
 	KindSheet     Kind = "New"
@@ -343,7 +351,9 @@ type File struct {
 }
 
 // Name returns the name of the file, which has a hash.
-func (f File) Name() string { return f.Sheet + "-" + f.Hash + ".css" }
+func (f File) Name() string {
+	return f.Sheet + "-" + f.Hash + ".css"
+}
 
 // NewFiles returns the files for rules, without those that would be empty.
 func NewFiles(rules []Rule) []File {
@@ -382,7 +392,11 @@ func Files() []File { return load().files }
 
 // Packages returns all packages with styles, and the names of the sheets that each uses,
 // apart from Global. A package is empty if it is not known. The result must not be changed.
-func Packages() map[string][]string { return load().packages }
+func Packages() map[string][]string {
+	return load().packages
+}
 
 // SheetOf returns the name of the sheet that has a class, or an empty string.
-func SheetOf(class string) string { return load().classes[class] }
+func SheetOf(class string) string {
+	return load().classes[class]
+}

@@ -22,9 +22,9 @@ import (
 	"golang.org/x/tools/go/packages"
 
 	"pkg.termer.net/esgo/compiler"
-	"pkg.termer.net/esgo/hot"
 	"pkg.termer.net/kwyte"
 	"pkg.termer.net/kwyte/assets"
+	"pkg.termer.net/kwyte/hot"
 	"pkg.termer.net/kwyte/styles"
 )
 
@@ -48,7 +48,7 @@ type Config struct {
 	//
 	// latest(f) returns the newest version of a function. stale(f, result) says whether a
 	// function must be called again, given what it returned before, because more changed than
-	// the functions in its result. See package hot of esgo. By default, pages load again
+	// the functions in its result. See package hot. By default, pages load again
 	// after each change. The package cannot be main.
 	Refresh string
 	// Start is JavaScript that replaces how entries start during development. It is a module
@@ -58,8 +58,10 @@ type Config struct {
 	// Modules are the import paths of packages whose modules Start needs. It gets their URLs.
 	Modules []string
 
-	// Tags are more build tags. js and esgo are always set.
-	Tags []string
+	// Compiler has more options for esgo, such as Tags. Dir, Development, and Bundle must be
+	// empty, because the environment sets them. SourceMaps is for production, since builds for
+	// development always have them. Its Output runs before the one below.
+	Compiler compiler.Config
 	// Output, if set, can change each file. styled has the packages in it that have styles of
 	// package css, but is nil during development. See compiler.Config.Output.
 	Output func(f *compiler.File, styled []string) error
@@ -88,10 +90,11 @@ func New(cfg Config) *Env {
 type Env struct {
 	cfg  Config
 	host *kwyte.Host
-	hot  *hot.Server
+	hot  *hot.Program
 
-	marks map[string]string // by file
-	find  bool              // the entries may be different
+	marks    map[string]string // by file
+	find     bool              // the entries may be different
+	patterns []string          // of the entries
 
 	mu       sync.Mutex
 	compiled chan struct{}     // closed once it is known whether the entries compile
@@ -110,24 +113,49 @@ func (e *Env) Start(ctx context.Context, h *kwyte.Host) error {
 	if e.cfg.Refresh != "" && splitFunc(e.cfg.Refresh)[0] == "" {
 		return fmt.Errorf("Config.Refresh must be a package and a function, not %q", e.cfg.Refresh)
 	}
+	if c := e.cfg.Compiler; c.Dir != "" || c.Development || c.Bundle {
+		return errors.New("Config.Compiler cannot have Dir, Development, or Bundle, because the environment sets them")
+	}
 	e.find = true
 	if e.cfg.Refresh != "" {
 		pkg := splitFunc(e.cfg.Refresh)[0]
-		pkgs, err := packages.Load(&packages.Config{Context: ctx, Mode: packages.NeedName, Dir: h.Dir(), Env: append(os.Environ(), "GOOS=js", "GOARCH=wasm")}, pkg)
+		pkgs, err := packages.Load(&packages.Config{Context: ctx, Mode: packages.NeedName, Dir: h.Dir(), Env: e.env()}, pkg)
 		if err == nil && len(pkgs) == 1 && pkgs[0].Name == "main" {
 			return fmt.Errorf("Config.Refresh cannot be in %s, because nothing can import a main package", pkg)
 		}
 	}
 	if h.Development() {
 		h.AllowEval()
-		e.hot = hot.NewServer(compiler.Config{Dir: h.Dir(), Tags: e.cfg.Tags, SourceMaps: true, Output: func(f *compiler.File) error {
-			if e.cfg.Output == nil {
-				return nil
-			}
-			return e.cfg.Output(f, nil)
-		}})
+		cfg := e.compiler(func(*compiler.File) []string { return nil })
+		cfg.SourceMaps = true
+		e.hot = hot.New(cfg)
 	}
 	return nil
+}
+
+// compiler returns the configuration for esgo. styled says which packages in a file have
+// styles.
+func (e *Env) compiler(styled func(*compiler.File) []string) compiler.Config {
+	cfg := e.cfg.Compiler
+	cfg.Dir = e.host.Dir()
+	first := cfg.Output
+	cfg.Output = func(f *compiler.File) error {
+		if first != nil {
+			if err := first(f); err != nil {
+				return err
+			}
+		}
+		if e.cfg.Output == nil {
+			return nil
+		}
+		return e.cfg.Output(f, styled(f))
+	}
+	return cfg
+}
+
+// env returns the environment variables for the go command.
+func (e *Env) env() []string {
+	return append(append(os.Environ(), e.cfg.Compiler.Env...), "GOOS=js", "GOARCH=wasm")
 }
 
 // splitFunc returns the package and the name of a function, or empty strings.
@@ -190,16 +218,15 @@ func (e *Env) Update(ctx context.Context, c kwyte.Change) error {
 			}
 		}
 		e.mu.Unlock()
-		e.hot.SetPatterns(p.patterns...)
-		e.find = false
+		e.patterns, e.find = p.patterns, false
 	}
 	e.host.Described()
 	if len(e.entries) == 0 {
 		return nil
 	}
-	version, errs := e.hot.Latest()
-	if len(errs) > 0 {
-		return kwyte.Errors(errs)
+	version, err := e.hot.Compile(e.patterns...)
+	if err != nil {
+		return problems(err)
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -209,6 +236,19 @@ func (e *Env) Update(ctx context.Context, c kwyte.Change) error {
 		e.current = version
 	}
 	return nil
+}
+
+// problems returns the errors of the compiler as a list.
+func problems(err error) error {
+	list, ok := errors.AsType[compiler.Errors](err)
+	if !ok {
+		return err
+	}
+	var errs kwyte.Errors
+	for _, d := range list {
+		errs = append(errs, d.String())
+	}
+	return errs
 }
 
 // has reports whether a version has all entries. e.mu must be locked.
@@ -300,6 +340,9 @@ func (e *Env) Handler(next http.Handler) http.Handler {
 			return
 		case "browser.js":
 			kwyte.SendScript(w, browserJS)
+			return
+		case "hot.js":
+			kwyte.SendScript(w, hot.Client())
 			return
 		}
 		if entry, ok := strings.CutPrefix(name, "start/"); ok {
@@ -413,7 +456,7 @@ func (e *Env) prepare(ctx context.Context) (*prepared, error) {
 	}
 	pkgs, err := packages.Load(&packages.Config{
 		Context: ctx, Mode: packages.NeedName | packages.NeedFiles | packages.NeedImports | packages.NeedDeps, Dir: e.host.Dir(),
-		Env: append(os.Environ(), "GOOS=js", "GOARCH=wasm"), BuildFlags: []string{"-tags=" + strings.Join(append([]string{"esgo"}, e.cfg.Tags...), ",")},
+		Env: e.env(), BuildFlags: []string{"-tags=" + strings.Join(append([]string{"esgo"}, e.cfg.Compiler.Tags...), ",")},
 	}, p.patterns...)
 	if err != nil {
 		return nil, err
@@ -451,24 +494,12 @@ func (e *Env) Build(ctx context.Context, o *kwyte.Output) error {
 		slices.Sort(pkgs)
 		return slices.Compact(pkgs)
 	}
-	res, err := compiler.Compile(compiler.Config{
-		Dir: e.host.Dir(), Tags: e.cfg.Tags, Bundle: !o.Development(), Development: o.Development(), SourceMaps: o.Development(),
-		Output: func(f *compiler.File) error {
-			if e.cfg.Output == nil {
-				return nil
-			}
-			return e.cfg.Output(f, stylesIn(f))
-		},
-	}, p.patterns...)
-	if list, ok := errors.AsType[compiler.Errors](err); ok {
-		var errs kwyte.Errors
-		for _, d := range list {
-			errs = append(errs, d.String())
-		}
-		return errs
-	}
+	cfg := e.compiler(stylesIn)
+	cfg.Bundle, cfg.Development = !o.Development(), o.Development()
+	cfg.SourceMaps = cfg.SourceMaps || o.Development()
+	res, err := compiler.Compile(cfg, p.patterns...)
 	if err != nil {
-		return err
+		return problems(err)
 	}
 	for _, d := range res.Warnings {
 		e.host.Logf("%s", d)

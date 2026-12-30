@@ -66,10 +66,16 @@ These were made while Kwyte was built, without asking. Each says what was chosen
 - `browser.Config.Refresh` is optional. Without it, a page loads again after each change.
 - `example/tasks/ui` has hooks as in React. A component starts again if the code of its hooks changed, which is also React's rule.
 
-## Changes to esgo
+## Hot reloading and esgo
 
-- `hot.Server.Status` is gone, along with `state` and `changed` in `client.js`. They were for Kwy's server, which now has Kwyte's connection.
-- `client.js` exports `update`, for a tool with its own connection.
+**`hot` moved from esgo to Kwyte.** Decided together. It only used esgo's public API, and Kwyte already had its own watcher, connection, and error overlay. esgo has no code for development servers now. What is lost: hot reloading with only esgo. `browser` alone, without a server or styles, does that.
+
+- `hot.Server` became `hot.Program`, which compiles when it is told to, and sends no events. `connect`, `showErrors`, and `load` of `client.js` are gone.
+- Names in the output start with `$kwyte`. esgo uses names such as `$v` itself.
+- esgo has the option `compiler.Config.Polyfills` for the path of its polyfills. The default is the constant `compiler.DefaultPolyfills`. Kwyte tells pages which path it is.
+- `browser.Config.Compiler` is a `compiler.Config`. It replaces `browser.Config.Tags`. `Dir`, `Development`, and `Bundle` in it are errors, so that they are not ignored silently.
+- `compiler.Config.Development` in esgo now describes what `hot` relies on, and a test there checks it. So a change to the compiler that breaks hot reloading should fail in esgo first.
+- The scenario in Chrome is now `TestHot` in `browser`. It still uses the small framework in esgo's examples.
 
 ## Bugs that this found
 

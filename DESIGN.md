@@ -19,7 +19,7 @@ It is not a port of Vite. Vite transforms all code in one pipeline, because its 
 
 | Layer | Owns |
 | --- | --- |
-| esgo | The compiler and bundler. Its package `hot` computes how to change a running program, and applies that in a browser. |
+| esgo | The compiler and bundler. It describes what changed between two versions of a program, but does nothing with that. |
 | Kwyte | Watching files, environments, server processes, the connection to pages, errors, styles, static files, builds |
 | A framework | Components, rendering, routes, how a page refreshes, generated entry packages, its command |
 
@@ -33,6 +33,7 @@ For the tool, which only runs on the developer's computer:
 | `kwyte/process` | An environment for a server: builds, runs, replaces, and proxies it |
 | `kwyte/interpret` | Lets `process` change functions of a running server with an interpreter |
 | `kwyte/browser` | An environment for programs that esgo compiles for browsers |
+| `kwyte/hot` | How to change such a program while it runs |
 | `kwyte/styles` | An environment for the CSS of `kwyte/css`, which changes without building anything |
 | `kwyte/static` | An environment for a directory of files, and one for HTML pages of apps without a server |
 | `kwyte/command` | An environment for anything that another program builds, such as esbuild |
@@ -157,11 +158,57 @@ A change to files that are not part of the server, such as those only for browse
 
 `browser` compiles *entries* with esgo: packages that exist, or that a framework generates from what it finds in the code, such as one for each island.
 
-`Config.Refresh` names a Go function that renders the page again after functions were replaced, such as `pkg.termer.net/esgo/example/ui.Refresh`. It gets two functions from esgo's `hot`: one finds the newest version of a function, and the other says whether a component must start again. That is all a framework needs for components that keep their state. For more control, `Config.Start` is a script that starts entries itself.
+`Config.Refresh` names a Go function that renders the page again after functions were replaced, such as `pkg.termer.net/esgo/example/ui.Refresh`. It gets two functions from package `hot`: one finds the newest version of a function, and the other says whether a component must start again. That is all a framework needs for components that keep their state. For more control, `Config.Start` is a script that starts entries itself.
 
 There can be several, with different names, for programs that run apart from each other.
 
 HTML does not have the version of the code. Each entry has a small script that chooses it, so that all modules of a page have the same one, also those that load later.
+
+`Config.Compiler` is the configuration of esgo, for build tags, packages from elsewhere, and so on. The environment sets what it must decide itself, such as `Development`.
+
+### Hot reloading
+
+Package `hot` knows how to change a program that runs, and `browser` connects it to pages:
+
+- `Output` and `Plan` describe how to update a program. `Output` is a `Config.Output` that registers a function for each module, which calls `eval` inside it, so that new functions see the module's existing variables. `Plan` turns two results into a list of new declarations, or reasons to reload the page.
+- `client.js` applies updates in a browser.
+- `Program` compiles, keeps the versions that pages can have, and serves their modules. Every version has its own URLs, so a page never mixes versions.
+
+It only uses the public API of esgo, and what `compiler.Config.Development` promises about the form of the code. Names that it adds start with `$kwyte`.
+
+`hot` does not know about any framework. After an update, it calls a function that the page provides, with two functions: `latest` returns the newest version of a function, and `stale` reports whether a function must be called again, given what it returned before. A `Refresh` function uses them to restart stale components, and to render the others again with their state.
+
+What can be updated:
+
+| Change | Result |
+| --- | --- |
+| Functions and methods, including new ones | Replaced |
+| New constants, types, and uses of packages that are already loaded | Added |
+| Existing constants, types, and variables, or new variables | Reload |
+| `main`, `init`, and other code that runs at the start | Reload |
+| Packages that are not part of the program yet | Reload |
+| New functions of a dynamic package, when code outside of it starts using them | Reload |
+
+Updates are compared to the last version that the page applied, so that a component does not restart again when something else changes. Names that the page did not have when it loaded are passed into the scope of later updates.
+
+An edited component keeps its state if only the function that it returns changed. This works for any function that returns a function literal, so `hot` does not need to know what a component is. `Output` wraps those literals:
+
+```js
+return $kwyteKeep("Counter", 0, "3k9x…", () => { … }, ($kwyteCode, $kwyteValue) => eval($kwyteCode))
+```
+
+The wrapper always calls the newest version, which `eval` creates among the variables of the old one. The third argument is a hash of the code around the literals. If that changed, the old variables may not fit anymore, so the result is stale and the component starts again. The hash is of the JavaScript, so comments and formatting do not matter, but a variable that now needs to be boxed does. The wrapper takes about 0.2 µs to create and 10 ns per call.
+
+[Remix](https://github.com/remix-run/remix/tree/main/packages/component-hmr) splits components in the same way. It runs the whole module again, so it has to rewrite how new render functions refer to old variables. We do not, because of `eval`, and variables of the package keep their values too. The cost is that a page's content security policy must allow `eval` in development.
+
+A dynamic package that is loaded after an update catches up before it is used. For this, `Output` adds a line to the end of each module, which waits for the changes that it missed.
+
+Known limits:
+
+- Code that kept an old function, such as an event listener added outside of a framework or a function stored in a variable, keeps running the old version. `latest` can find the new one.
+- Goroutines that are already running finish with the old code.
+- A component loses its state if its setup changed, including functions that are declared there, such as event handlers outside of the render function.
+- In source maps, columns are slightly off on the line where a wrapped literal starts.
 
 ## Writing a framework
 

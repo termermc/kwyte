@@ -1,6 +1,6 @@
 // Applies changes to the code of a page, for start.js or what replaces it.
 import { follow, reload } from "../@kwyte/client.js"
-import { update } from "./@hot/client.js"
+import { update } from "./hot.js"
 
 let following
 
