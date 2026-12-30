@@ -6,7 +6,7 @@ const type = (value) => {
 }
 await open("/")
 await until("the app", () => rows() === "Write a framework,Write an app" && doc().title === "1 left")
-await until("styles", () => style(".task", "borderLeftWidth") === "3px" && style(".done", "opacity") === "0.5")
+await until("styles", () => style(".task", "borderLeftWidth") === "4px" && style(".done", "opacity") === "0.5")
 button("Clicked").click()
 await until("state", () => button("Clicked 1"))
 type("Sleep")
@@ -32,7 +32,7 @@ if (!production) {
 	check("state stays", $("input").value === "typed" && doc().activeElement === $("input") && all(".done").length === 2 && sameDocument())
 
 	// Styles, whose code the server never runs.
-	await edit([app, "border-left: 3px", "border-left: 5px"])
+	await edit([app, "border-left: 0.25rem", "border-left: 5px"])
 	await until("styles change", () => style(".task", "borderLeftWidth") === "5px")
 	await edit([app, `var (\n\tpage`, `var (\n\tred = css.Class("red", "color: rgb(200, 0, 0)")\n\tpage`], [app, `ui.El("p", ui.Text`, `ui.El("p", ui.Class(red), ui.Text`])
 	await until("new styles", () => style("p", "color") === "rgb(200, 0, 0)")

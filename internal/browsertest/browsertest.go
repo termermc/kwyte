@@ -45,6 +45,9 @@ func Module(t testing.TB, src, path string) string {
 		if d.IsDir() && (d.Name() == ".kwyte") {
 			return filepath.SkipDir
 		}
+		if d.IsDir() && filepath.Base(filepath.Dir(name)) == "dist" {
+			return filepath.SkipDir
+		}
 		if d.IsDir() || strings.HasSuffix(name, "_test.go") || filepath.Base(filepath.Dir(name)) == "dist" && d.Name() != ".gitignore" {
 			return nil
 		}

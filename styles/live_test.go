@@ -12,8 +12,8 @@ func TestLiveStyles(t *testing.T) {
 	const start = "package a\n\nimport \"pkg.termer.net/kwyte/css\"\n\nvar sheet = css.New(\"s\")\nvar a = sheet.Class(\"a\", \"x: 1\")\nvar _ = css.Raw(`b { x: 1 }`)\nvar _ = css.Raw(`c { x: 1 }`)\nvar d = css.Class(\"d\", \"x: \" + one)\nconst one = \"1\"\n"
 	rules := []css.Rule{
 		{Sheet: "s", Kind: css.KindSheet, Name: "s"}, {Sheet: "s", Kind: css.KindClass, Name: "a", Body: "x: 1"},
-		{Sheet: "styles", Kind: css.KindRaw, Body: "b { x: 1 }"}, {Sheet: "styles", Kind: css.KindRaw, Body: "c { x: 1 }"},
-		{Sheet: "styles", Kind: css.KindClass, Name: "d", Body: "x: 1"},
+		{Sheet: css.GlobalName, Kind: css.KindRaw, Body: "b { x: 1 }"}, {Sheet: css.GlobalName, Kind: css.KindRaw, Body: "c { x: 1 }"},
+		{Sheet: css.GlobalName, Kind: css.KindClass, Name: "d", Body: "x: 1"},
 	}
 	for _, test := range []struct {
 		name   string
@@ -50,7 +50,7 @@ func TestLiveStyles(t *testing.T) {
 				t.Errorf("files with other changes: %v", others)
 			}
 			s, _ := l.text("s")
-			global, _ := l.text("styles")
+			global, _ := l.text(css.GlobalName)
 			if got := s + "|" + global; got != test.styles {
 				t.Errorf("got\n%s\nwant\n%s", got, test.styles)
 			}

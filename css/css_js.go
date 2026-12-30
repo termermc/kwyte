@@ -6,7 +6,7 @@ package css
 
 type Sheet struct{}
 
-var Global = New("styles")
+var Global = New("style")
 
 //js:inline
 func New(name string) *Sheet { return nil }

@@ -23,13 +23,13 @@ func helper(name string) string { return empty.Class(name, "") }
 
 func TestFiles(t *testing.T) {
 	want := map[string]string{
-		"styles": ".card {\n\tcolor: red;\n\t&:hover { color: blue }\n}\n:root { --x: 1px }\n@keyframes spin { to { rotate: 1turn } }\n",
+		"style":  ".card {\n\tcolor: red;\n\t&:hover { color: blue }\n}\n:root { --x: 1px }\n@keyframes spin { to { rotate: 1turn } }\n",
 		"page":   ".title { margin: 0 }\n@font-face { font-family: x; src: url(//a.test/x{.woff2) }\n",
 		"mirror": ".cm { color: red }\n",
 		"empty":  ".helped {}\n",
 	}
 	list := Files()
-	if len(list) != len(want) || list[0].Sheet != "styles" {
+	if len(list) != len(want) || list[0].Sheet != GlobalName {
 		t.Errorf("got %v", list)
 	}
 	for _, f := range list {
@@ -40,7 +40,7 @@ func TestFiles(t *testing.T) {
 			t.Errorf("the name of %s is %s", f.Sheet, f.Name())
 		}
 	}
-	if SheetOf(title) != "page" || SheetOf(card) != "styles" || SheetOf("x") != "" {
+	if SheetOf(title) != "page" || SheetOf(card) != GlobalName || SheetOf("x") != "" {
 		t.Error("wrong sheets of classes")
 	}
 	for _, r := range Rules() {
