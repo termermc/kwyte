@@ -130,6 +130,8 @@ func (p *page) WriteHeader(status int) {
 			} else {
 				policy = allow(policy, "script-src", "'self'")
 			}
+		}
+		if p.script != "" || isHTML && p.server.cfg.NoScript {
 			policy = allow(policy, "connect-src", "'self'")
 		}
 		h["Content-Security-Policy"][i] = policy

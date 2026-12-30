@@ -29,7 +29,14 @@ type Config struct {
 	// then runs a small program that has only the styles of these, and a build writes them
 	// to files. By default they come from the server, which also serves them in production.
 	Packages []string
+	// Rules, if set, returns the styles instead, for a tool that imports the packages that
+	// have them. It is css.Rules then. If the app also has a server, its styles replace
+	// these during development.
+	Rules func() []css.Rule
 }
+
+// own reports whether the styles do not come from a server.
+func (cfg *Config) own() bool { return len(cfg.Packages) > 0 || cfg.Rules != nil }
 
 // New returns an environment with the name "styles".
 func New(cfg Config) *Env { return &Env{cfg: cfg} }
@@ -41,7 +48,8 @@ type Env struct {
 	live liveStyles
 
 	mu     sync.Mutex
-	sheets []string // for Describe, only with Config.Packages
+	sheets []string // for Describe, unless a server has them
+	server bool     // it has the styles
 }
 
 // Name implements kwyte.Environment.
@@ -55,7 +63,7 @@ func (e *Env) Start(_ context.Context, h *kwyte.Host) error {
 
 // Uses implements kwyte.Filter.
 func (e *Env) Uses(f kwyte.File) bool {
-	return len(e.cfg.Packages) > 0 && slices.Contains([]string{".go", ".mod", ".sum", ".work"}, filepath.Ext(f.Path))
+	return e.cfg.own() && slices.Contains([]string{".go", ".mod", ".sum", ".work"}, filepath.Ext(f.Path))
 }
 
 // Claim implements kwyte.Claimer.
@@ -67,8 +75,14 @@ func (e *Env) Claim(c kwyte.Change) []kwyte.File {
 }
 
 // Update implements kwyte.Environment.
-func (e *Env) Update(ctx context.Context, _ kwyte.Change) error {
-	if len(e.cfg.Packages) == 0 {
+func (e *Env) Update(ctx context.Context, c kwyte.Change) error {
+	if e.cfg.Rules != nil && !c.First {
+		return nil // this program does not change
+	}
+	e.mu.Lock()
+	server := e.server
+	e.mu.Unlock()
+	if !e.cfg.own() || server {
 		return nil // see Observe
 	}
 	built := e.live.source()
@@ -103,6 +117,9 @@ func (e *Env) Observe() func(context.Context, kwyte.Program) error {
 		if err := json.Unmarshal(data, &rules); err != nil {
 			return fmt.Errorf("the server did not send its styles: %w", err)
 		}
+		e.mu.Lock()
+		e.server, e.sheets = true, nil
+		e.mu.Unlock()
 		e.live.follow(rules, built)
 		_, errs := e.live.status()
 		e.host.Report(errs...)
@@ -179,7 +196,7 @@ func (e *Env) Describe(m *assets.Manifest) {
 
 // Build implements kwyte.Builder.
 func (e *Env) Build(ctx context.Context, o *kwyte.Output) error {
-	if len(e.cfg.Packages) == 0 {
+	if !e.cfg.own() {
 		return nil // the server has them
 	}
 	rules, err := e.collect(ctx)
@@ -200,6 +217,9 @@ func (e *Env) Build(ctx context.Context, o *kwyte.Output) error {
 
 // collect runs a program that has only the packages with styles, and returns their rules.
 func (e *Env) collect(ctx context.Context) ([]css.Rule, error) {
+	if e.cfg.Rules != nil {
+		return e.cfg.Rules(), nil
+	}
 	run := func(args ...string) ([]byte, error) {
 		cmd := exec.CommandContext(ctx, "go", args...)
 		cmd.Dir = e.host.Dir()

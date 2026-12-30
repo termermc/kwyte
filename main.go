@@ -17,7 +17,7 @@ import (
 // Main is the command line of a tool, with the commands dev and build. It ends the program.
 //
 //	go run ./tool dev [-addr localhost:8080]
-//	go run ./tool build [-out dist] [-dev]
+//	go run ./tool build [-out dist] [-manifest manifest.json] [-dev]
 func Main(cfg Config) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -60,6 +60,7 @@ func run(ctx context.Context, cfg Config, args []string, messages io.Writer) err
 	case "build":
 		o := BuildOptions{}
 		flags.StringVar(&o.Out, "out", "dist", "`directory` for the output")
+		flags.StringVar(&o.Manifest, "manifest", "manifest.json", "`name` of the manifest in the output, or - for none, if nothing in Go reads it")
 		flags.BoolVar(&o.Development, "dev", false, "write output that is easy to read")
 		if err := parse(); err != nil {
 			return err

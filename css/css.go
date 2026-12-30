@@ -100,7 +100,7 @@ func (s *Sheet) FontFace(body string) struct{} {
 	return struct{}{}
 }
 
-// The rest of this file is for the package styles and frameworks.
+// The rest of this file is for package styles and frameworks.
 
 // Kind is what a Rule is. It is the name of the function that adds it.
 type Kind string

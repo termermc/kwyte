@@ -114,7 +114,7 @@ Code for the browser is usually ready first. If its types changed, and the page 
 
 A page has a *state* for each environment that it follows, which is an opaque string. That is the whole protocol:
 
-- HTML responses have the states that were current when the request started, in the header `Server-Timing`, which scripts can read.
+- HTML responses have the states that were current when a program started to answer, in the header `Server-Timing`, which scripts can read.
 - The page connects to `/_app/@kwyte/events` with its states. When one of them is not current anymore, it gets the new one, and whatever the environment says is needed to get there.
 - Errors come the same way.
 
@@ -128,6 +128,8 @@ follow("server", { changed: () => refreshThePageInPlace() })
 ```
 
 `Config.Script` replaces the script, and `NoScript` leaves it out, for a framework whose pages already load one.
+
+Some environments only matter to pages that say so. `browser` is one: a page follows it once it has loaded a program, with the version of that program.
 
 ## Servers
 
@@ -159,11 +161,27 @@ A change to files that are not part of the server, such as those only for browse
 
 There can be several, with different names, for programs that run apart from each other.
 
+HTML does not have the version of the code. Each entry has a small script that chooses it, so that all modules of a page have the same one, also those that load later.
+
+## Writing a framework
+
+What a framework has to add depends on what it is:
+
+| Framework | Needs | See |
+| --- | --- | --- |
+| Renders HTML on a server | Nothing. An adapter, if its apps have another form than `dev.Site`. | `example/notes` |
+| Renders in the browser | `Refresh`, which renders again | `example/tasks` |
+| Both, with islands | `Find` for the islands, an adapter, and a script that loads the server's content again in place | Kwy, in `build` and `dev` |
+
+It then has a function that returns a `kwyte.Config`, and maybe a command that calls it.
+
 ## Styles
 
 `css` has styles as Go variables. The compiled program collects them, so there is no build step, and code for browsers only has the names of classes.
 
 During development, `styles` reads the CSS from the source code. An edit replaces one style sheet on open pages after some milliseconds, and nothing is built. It *claims* that change. CSS that uses constants is only known to a program, so it follows with the next server, or with a small program that `styles` runs if there is no server.
+
+An app without a server has no such program, so `Config.Packages` says which packages have styles. A tool that imports them itself sets `Config.Rules` instead.
 
 Plain style sheets are static files. They are swapped in place too.
 

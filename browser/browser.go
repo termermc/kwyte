@@ -93,14 +93,12 @@ type Env struct {
 	marks map[string]string // by file
 	find  bool              // the entries may be different
 
-	once     sync.Once
-	compiled chan struct{} // closed after the first attempt
-
-	mu      sync.Mutex
-	entries map[string]string // import paths, by name
-	styled  []string
-	latest  string // version
-	current string // the version that pages get, which may be older
+	mu       sync.Mutex
+	compiled chan struct{}     // closed once it is known whether the entries compile
+	entries  map[string]string // import paths, by name
+	styled   []string
+	latest   string // version
+	current  string // the version that pages get, which may be older
 }
 
 // Name implements kwyte.Environment.
@@ -143,7 +141,17 @@ func splitFunc(s string) [2]string {
 
 // Update implements kwyte.Environment.
 func (e *Env) Update(ctx context.Context, c kwyte.Change) error {
-	defer e.once.Do(func() { close(e.compiled) })
+	defer func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		select {
+		case <-e.compiled:
+		default:
+			if ctx.Err() == nil { // otherwise the next Update follows
+				close(e.compiled)
+			}
+		}
+	}()
 	if e.cfg.Mark != nil {
 		for _, f := range c.Files {
 			mark := ""
@@ -173,6 +181,14 @@ func (e *Env) Update(ctx context.Context, c kwyte.Change) error {
 		for i, entry := range p.entries {
 			e.entries[entry.Name] = p.paths[i]
 		}
+		if !e.has(e.current) {
+			// Programs already know the new ones, so pages can ask for them.
+			select {
+			case <-e.compiled:
+				e.compiled = make(chan struct{})
+			default:
+			}
+		}
 		e.mu.Unlock()
 		e.hot.SetPatterns(p.patterns...)
 		e.find = false
@@ -193,6 +209,24 @@ func (e *Env) Update(ctx context.Context, c kwyte.Change) error {
 		e.current = version
 	}
 	return nil
+}
+
+// has reports whether a version has all entries. e.mu must be locked.
+func (e *Env) has(version string) bool {
+	v := e.hot.Version(version)
+	if v == nil {
+		return false
+	}
+	files := map[string]bool{}
+	for _, f := range v.Files {
+		files[f.Package] = true
+	}
+	for _, pkg := range e.entries {
+		if !files[pkg] {
+			return false
+		}
+	}
+	return true
 }
 
 // Commit implements kwyte.Committer.
@@ -269,8 +303,11 @@ func (e *Env) Handler(next http.Handler) http.Handler {
 			return
 		}
 		if entry, ok := strings.CutPrefix(name, "start/"); ok {
+			e.mu.Lock()
+			compiled := e.compiled
+			e.mu.Unlock()
 			select {
-			case <-e.compiled:
+			case <-compiled:
 			case <-r.Context().Done():
 				return
 			}
@@ -300,8 +337,8 @@ func (e *Env) start(entry string) (string, bool) {
 			files[f.Package] = f.Path
 		}
 	}
-	if files[e.entries[entry]] == "" {
-		version = "" // it never compiled, or not since there is this entry
+	if !e.has(version) {
+		version = "" // it never compiled, or not since there is one of the entries
 	}
 	base := e.host.Path() + "@" + version + "/"
 	entries, modules := map[string]string{}, map[string]string{}

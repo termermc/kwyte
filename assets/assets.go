@@ -165,7 +165,7 @@ func (a *Assets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r = r.Clone(r.Context())
 		r.URL.Path, r.URL.RawPath = a.path+file, ""
 	}
-	if strings.HasSuffix(name, ".css") && len(a.manifest.Sheets) == 0 {
+	if strings.HasSuffix(name, ".css") {
 		for _, f := range css.Files() {
 			if f.Name() == name {
 				w.Header().Set("Content-Type", "text/css; charset=utf-8")
