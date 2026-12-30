@@ -32,13 +32,13 @@ import (
 	"pkg.termer.net/kwyte"
 	"pkg.termer.net/kwyte/process"
 	"pkg.termer.net/kwyte/static"
-	"pkg.termer.net/kwyte/styles"
+	"pkg.termer.net/kwyte/style"
 )
 
 func main() {
 	kwyte.Main(kwyte.Config{Environments: []kwyte.Environment{
 		static.New(static.Config{Dir: "public"}),
-		styles.New(styles.Config{}),
+		style.New(style.Config{}),
 		process.New(process.Config{Main: "."}),
 	}})
 }
@@ -56,7 +56,7 @@ A server that has a function `Open` instead can change while it runs, and keep i
 ```go
 kwyte.Main(kwyte.Config{Environments: []kwyte.Environment{
 	static.New(static.Config{Dir: "public"}),
-	styles.New(styles.Config{Packages: []string{"./app"}}),
+	style.New(style.Config{Packages: []string{"./app"}}),
 	browser.New(browser.Config{
 		Entries: []browser.Entry{{Name: "main", Package: "."}},
 		Refresh: "example.com/app/ui.Refresh",

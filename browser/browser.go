@@ -25,7 +25,7 @@ import (
 	"pkg.termer.net/kwyte"
 	"pkg.termer.net/kwyte/assets"
 	"pkg.termer.net/kwyte/hot"
-	"pkg.termer.net/kwyte/styles"
+	"pkg.termer.net/kwyte/style"
 )
 
 // Config describes programs for the browser. Those of one environment share code, and a page
@@ -486,7 +486,7 @@ func (e *Env) Build(ctx context.Context, o *kwyte.Output) error {
 	if err != nil || len(p.entries) == 0 {
 		return err
 	}
-	if err := styles.Check(ctx, e.host.Dir(), p.styled); err != nil {
+	if err := style.Check(ctx, e.host.Dir(), p.styled); err != nil {
 		return err
 	}
 	stylesIn := func(f *compiler.File) []string {

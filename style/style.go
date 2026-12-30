@@ -1,6 +1,6 @@
-// Package styles is an environment for package css. During development, a change to only CSS
+// Package style is an environment for package css. During development, a change to only CSS
 // appears on open pages without building anything.
-package styles
+package style
 
 import (
 	"bytes"

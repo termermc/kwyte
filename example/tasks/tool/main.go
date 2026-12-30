@@ -11,13 +11,13 @@ import (
 	"pkg.termer.net/kwyte"
 	"pkg.termer.net/kwyte/browser"
 	"pkg.termer.net/kwyte/static"
-	"pkg.termer.net/kwyte/styles"
+	"pkg.termer.net/kwyte/style"
 )
 
 func main() {
 	kwyte.Main(kwyte.Config{Environments: []kwyte.Environment{
 		static.New(static.Config{Dir: "public"}),
-		styles.New(styles.Config{Packages: []string{"./app"}}),
+		style.New(style.Config{Packages: []string{"./app"}}),
 		browser.New(browser.Config{
 			Entries: []browser.Entry{{Name: "main", Package: "."}},
 			Refresh: "pkg.termer.net/kwyte/example/tasks/ui.Refresh",

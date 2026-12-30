@@ -23,7 +23,7 @@ import (
 	"pkg.termer.net/kwyte/interpret"
 	"pkg.termer.net/kwyte/process"
 	"pkg.termer.net/kwyte/static"
-	"pkg.termer.net/kwyte/styles"
+	"pkg.termer.net/kwyte/style"
 )
 
 // serve runs a development server until the test ends.
@@ -60,7 +60,7 @@ func TestNotes(t *testing.T) {
 			t.Parallel()
 			dir := browsertest.Module(t, "notes", "pkg.termer.net/kwyte/example/notes")
 			s := serve(t, kwyte.Config{Dir: dir, Environments: []kwyte.Environment{
-				static.New(static.Config{Dir: "public"}), styles.New(styles.Config{}), process.New(cfg),
+				static.New(static.Config{Dir: "public"}), style.New(style.Config{}), process.New(cfg),
 			}})
 			browsertest.Run(t, dir, "const mode = "+strconv.Quote(name)+"\n"+notesJS, http.Handler(s))
 		})
@@ -142,7 +142,7 @@ var tasksJS string
 func tasks(dir string) kwyte.Config {
 	return kwyte.Config{Dir: dir, Environments: []kwyte.Environment{
 		static.New(static.Config{Dir: "public"}),
-		styles.New(styles.Config{Packages: []string{"./app"}}),
+		style.New(style.Config{Packages: []string{"./app"}}),
 		browser.New(browser.Config{Entries: []browser.Entry{{Name: "main", Package: "."}}, Refresh: "example.com/app/ui.Refresh"}),
 		static.NewPage(static.PageConfig{File: "index.html"}),
 	}}

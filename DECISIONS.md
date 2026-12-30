@@ -4,7 +4,7 @@ These were made while Kwyte was built, without asking. Each says what was chosen
 
 ## Worth a closer look
 
-**`kwy/css` is gone, and apps import `kwyte/css`.** Nothing in it was about Kwy, and `styles` must know its import path to read CSS from source code. An alias in Kwy would not work, because the compiler for browsers removes the CSS by inlining that package. The cost is that Kwy apps import two modules.
+**`kwy/css` is gone, and apps import `kwyte/css`.** Nothing in it was about Kwy, and `style` must know its import path to read CSS from source code. An alias in Kwy would not work, because the compiler for browsers removes the CSS by inlining that package. The cost is that Kwy apps import two modules.
 
 **Kwy's API for builds changed.**
 

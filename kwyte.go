@@ -3,13 +3,13 @@
 //
 // An app consists of environments, which are parts that are built in their own way or run
 // in their own place: a server, a program for the browser, or a directory of files. The
-// packages process, browser, styles, static, and command have some, and anything that
+// packages process, browser, style, static, and command have some, and anything that
 // implements Environment is one.
 //
 //	func main() {
 //		kwyte.Main(kwyte.Config{Environments: []kwyte.Environment{
 //			static.New(static.Config{Dir: "public"}),
-//			styles.New(styles.Config{}),
+//			style.New(style.Config{}),
 //			process.New(process.Config{Main: "."}),
 //		}})
 //	}

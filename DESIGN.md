@@ -34,7 +34,7 @@ For the tool, which only runs on the developer's computer:
 | `kwyte/interpret` | Lets `process` change functions of a running server with an interpreter |
 | `kwyte/browser` | An environment for programs that esgo compiles for browsers |
 | `kwyte/hot` | How to change such a program while it runs |
-| `kwyte/styles` | An environment for the CSS of `kwyte/css`, which changes without building anything |
+| `kwyte/style` | An environment for the CSS of `kwyte/css`, which changes without building anything |
 | `kwyte/static` | An environment for a directory of files, and one for HTML pages of apps without a server |
 | `kwyte/command` | An environment for anything that another program builds, such as esbuild |
 
@@ -56,7 +56,7 @@ There is no configuration file. A tool is a small Go program, because Go cannot 
 func main() {
 	kwyte.Main(kwyte.Config{Environments: []kwyte.Environment{
 		static.New(static.Config{Dir: "public"}),
-		styles.New(styles.Config{}),
+		style.New(style.Config{}),
 		process.New(process.Config{Main: "."}),
 	}})
 }
@@ -226,7 +226,7 @@ It then has a function that returns a `kwyte.Config`, and maybe a command that c
 
 `css` has styles as Go variables. The compiled program collects them, so there is no build step, and code for browsers only has the names of classes.
 
-During development, `styles` reads the CSS from the source code. An edit replaces one style sheet on open pages after some milliseconds, and nothing is built. It *claims* that change. CSS that uses constants is only known to a program, so it follows with the next server, or with a small program that `styles` runs if there is no server.
+During development, `style` reads the CSS from the source code. An edit replaces one style sheet on open pages after some milliseconds, and nothing is built. It *claims* that change. CSS that uses constants is only known to a program, so it follows with the next server, or with a small program that `style` runs if there is no server.
 
 An app without a server has no such program, so `Config.Packages` says which packages have styles. A tool that imports them itself sets `Config.Rules` instead.
 

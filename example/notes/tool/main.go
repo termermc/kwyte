@@ -10,13 +10,13 @@ import (
 	"pkg.termer.net/kwyte/interpret"
 	"pkg.termer.net/kwyte/process"
 	"pkg.termer.net/kwyte/static"
-	"pkg.termer.net/kwyte/styles"
+	"pkg.termer.net/kwyte/style"
 )
 
 func main() {
 	kwyte.Main(kwyte.Config{Environments: []kwyte.Environment{
 		static.New(static.Config{Dir: "public"}),
-		styles.New(styles.Config{}),
+		style.New(style.Config{}),
 		process.New(process.Config{
 			App:    "./app",
 			Runner: interpret.New(interpret.Config{}), // remove this to compile everything

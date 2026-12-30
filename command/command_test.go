@@ -12,7 +12,7 @@ import (
 	"pkg.termer.net/kwyte/command"
 	"pkg.termer.net/kwyte/internal/browsertest"
 	"pkg.termer.net/kwyte/process"
-	"pkg.termer.net/kwyte/styles"
+	"pkg.termer.net/kwyte/style"
 )
 
 //go:embed command_test.js
@@ -20,7 +20,7 @@ var script string
 
 func config(t *testing.T, dir string) kwyte.Config {
 	return kwyte.Config{Dir: dir, Log: log.New(t.Output(), "", log.Lmicroseconds), Environments: []kwyte.Environment{
-		styles.New(styles.Config{}),
+		style.New(style.Config{}),
 		command.New(command.Config{Name: "node", Command: []string{"node", "build.js", "{out}", "{mode}"}, Dir: "node", Watch: []string{"node"}, Entries: map[string]string{"node": "main.js"}}),
 		browser.New(browser.Config{Name: "client", Entries: []browser.Entry{{Name: "client", Package: "./client"}}, Refresh: "example.com/app/view.Refresh"}),
 		browser.New(browser.Config{Name: "frame", Entries: []browser.Entry{{Name: "frame", Package: "./frame"}}}),
