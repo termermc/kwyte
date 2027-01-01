@@ -8,7 +8,7 @@ import (
 	//js:dynamic
 	"example.com/app/lazy"
 	"example.com/app/text"
-	"pkg.termer.net/esgo/example/dom"
+	"pkg.termer.net/esgo/dom"
 	"pkg.termer.net/esgo/example/ui"
 	"pkg.termer.net/esgo/meta"
 )
@@ -58,6 +58,7 @@ func Page(h *ui.Handle[Props]) ui.Render {
 func main() {
 	js.Global().Set("runs", js.Global().Get("runs").Int()+1)
 	js.Global().Set("openLazy", js.FuncOf(func(js.Value, []js.Value) any { go open(); return nil }))
-	ui.Mount(dom.ByID("root"), Page, Props{})
+	root, _ := dom.ByID("root")
+	ui.Mount(root, Page, Props{})
 	<-make(chan int)
 }
